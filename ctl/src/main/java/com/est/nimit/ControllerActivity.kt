@@ -42,7 +42,7 @@ class ControllerActivity : Activity() {
     private var on = false
     private var up = false
     private var cam = true
-    private var mic = true
+    private var mic = false
     private var hi = false
     private var front = false
     private var torch = false
@@ -165,7 +165,7 @@ class ControllerActivity : Activity() {
 
     private fun connect() {
         val me = UUID.randomUUID().toString().take(8)
-        sid = me; on = true; up = false; zoom = 1f; talk = false
+        sid = me; on = true; up = false; zoom = 1f; talk = false; mic = false
         st.text = "กำลังปลุกเครื่องกล้อง…"
         getSystemService(AudioManager::class.java).apply { mode = AudioManager.MODE_IN_COMMUNICATION; isSpeakerphoneOn = true }
         val f = Rtc.factory(this)
