@@ -83,10 +83,9 @@ class CamService : LifecycleService() {
             .setContentIntent(PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE))
             .build()
         ServiceCompat.startForeground(this, 1, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA or ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE or ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION)
-        wl = getSystemService(PowerManager::class.java).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "nimit:w").apply { acquire() }
+        wl = getSystemService(PowerManager::class.java).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "nimit:w").apply { setReferenceCounted(false) }
         hidden = K.prefs(this).getBoolean("hidden", false)
         if (code().isNotEmpty()) try { K.room(code()).set(mapOf("hideIcon" to hidden), SetOptions.merge()) } catch (e: Exception) {}
-        startLoc()
     }
 
     override fun onStartCommand(i: Intent?, f: Int, id: Int): Int {
@@ -119,6 +118,7 @@ class CamService : LifecycleService() {
             rd.setOnImageAvailableListener({ r ->
                 val img = try { r.acquireLatestImage() } catch (e: Exception) { null } ?: return@setOnImageAvailableListener
                 try {
+                    if (pc == null) return@setOnImageAvailableListener
                     val now = SystemClock.elapsedRealtime()
                     if (now - lastFrame < 230) { img.close(); return@setOnImageAvailableListener }
                     lastFrame = now
@@ -161,7 +161,18 @@ class CamService : LifecycleService() {
 
     private fun code() = K.prefs(this).getString("code", "") ?: ""
 
+    private var gpsBeat = 0L
+    private val gpsOff = Runnable { stopLoc() }
+
+    private fun stopLoc() {
+        h.removeCallbacks(gpsOff)
+        locCb?.let { fused?.removeLocationUpdates(it) }
+        locCb = null
+        if (sid.isEmpty()) wl?.release()
+    }
+
     private fun startLoc() {
+        if (locCb != null) return
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) return
         val fp = LocationServices.getFusedLocationProviderClient(this)
         fused = fp
@@ -181,6 +192,7 @@ class CamService : LifecycleService() {
             }
         }
         locCb = cb
+        wl?.acquire()
         try { fp.requestLocationUpdates(req, cb, Looper.getMainLooper()) } catch (e: Exception) {}
     }
 
@@ -188,6 +200,12 @@ class CamService : LifecycleService() {
         d ?: return
         (d["hideIcon"] as? Boolean)?.let { hi2 ->
             if (hi2 != hidden) { hidden = hi2; setIcon(!hi2); K.prefs(this).edit().putBoolean("hidden", hi2).apply() }
+        }
+        val beat = (d["gps"] as? Number)?.toLong() ?: 0L
+        if (beat != gpsBeat) {
+            gpsBeat = beat
+            h.removeCallbacks(gpsOff)
+            if (beat > 0) { startLoc(); h.postDelayed(gpsOff, 180000) } else stopLoc()
         }
         val ns = d["sid"] as? String ?: return
         if (d["wake"] == true && ns != done) start(ns, d)
@@ -204,6 +222,7 @@ class CamService : LifecycleService() {
     private fun start(ns: String, d: Map<String, Any>) {
         stopStream()
         sid = ns; done = ns; gotAns = false
+        wl?.acquire()
         camOn = d["cam"] != false; micOn = d["mic"] != false; hi = d["hi"] == true
         front = false; torch = false; zoom = 1f
         getSystemService(AudioManager::class.java).apply { mode = AudioManager.MODE_IN_COMMUNICATION; isSpeakerphoneOn = true }
@@ -359,12 +378,13 @@ class CamService : LifecycleService() {
         aT?.dispose(); aT = null
         aSrc?.dispose(); aSrc = null
         getSystemService(AudioManager::class.java).apply { isSpeakerphoneOn = false; mode = AudioManager.MODE_NORMAL }
+        if (locCb == null) wl?.release()
     }
 
     override fun onDestroy() {
         reg?.remove(); reg = null
         stopStream()
-        locCb?.let { fused?.removeLocationUpdates(it) }
+        stopLoc()
         try { proj?.stop() } catch (e: Exception) {}
         scrT?.dispose(); scrSrc?.dispose()
         wl?.release()

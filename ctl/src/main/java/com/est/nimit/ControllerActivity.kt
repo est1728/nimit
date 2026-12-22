@@ -251,6 +251,11 @@ class ControllerActivity : Activity() {
         refresh()
     }
 
+    override fun onStop() {
+        if (::vr.isInitialized && on) disconnect(true)
+        super.onStop()
+    }
+
     override fun onDestroy() {
         if (::vr.isInitialized) { disconnect(true); vr.release() }
         super.onDestroy()

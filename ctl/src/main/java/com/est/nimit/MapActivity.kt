@@ -12,6 +12,16 @@ import java.text.SimpleDateFormat
 import java.util.*
 
 class MapActivity : Activity() {
+    private val beatH = android.os.Handler(android.os.Looper.getMainLooper())
+    private val beat = object : Runnable {
+        override fun run() { gps(System.currentTimeMillis()); beatH.postDelayed(this, 60000) }
+    }
+    private fun gps(v: Long) {
+        K.room(code).set(mapOf("gps" to v), com.google.firebase.firestore.SetOptions.merge())
+    }
+    override fun onStart() { super.onStart(); beat.run() }
+    override fun onStop() { beatH.removeCallbacks(beat); gps(0); super.onStop() }
+
     private lateinit var web: WebView
     private var reg: ListenerRegistration? = null
     private val code get() = intent.getStringExtra("code") ?: ""
