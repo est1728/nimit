@@ -12,15 +12,26 @@ import androidx.camera.core.ImageProxy
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.LifecycleRegistry
 import com.google.mlkit.vision.barcode.BarcodeScanning
 import com.google.mlkit.vision.common.InputImage
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
 
-class ScanActivity : Activity() {
+class ScanActivity : Activity(), LifecycleOwner {
+    private val life = LifecycleRegistry(this)
+    override val lifecycle: Lifecycle get() = life
+    override fun onStart() { super.onStart(); life.currentState = Lifecycle.State.STARTED }
+    override fun onResume() { super.onResume(); life.currentState = Lifecycle.State.RESUMED }
+    override fun onPause() { life.currentState = Lifecycle.State.STARTED; super.onPause() }
+    override fun onStop() { life.currentState = Lifecycle.State.CREATED; super.onStop() }
+    override fun onDestroy() { life.currentState = Lifecycle.State.DESTROYED; super.onDestroy() }
     private val done = AtomicBoolean(false)
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
+        life.currentState = Lifecycle.State.CREATED
         val pv = PreviewView(this)
         setContentView(FrameLayout(this).apply { addView(pv) })
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
@@ -38,6 +49,7 @@ class ScanActivity : Activity() {
     private fun start(pv: PreviewView) {
         val fut = ProcessCameraProvider.getInstance(this)
         fut.addListener({
+            if (isFinishing || isDestroyed) return@addListener
             val pr = fut.get()
             val prev = androidx.camera.core.Preview.Builder().build().also { it.setSurfaceProvider(pv.surfaceProvider) }
             val an = ImageAnalysis.Builder().setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST).build()

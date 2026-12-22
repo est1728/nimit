@@ -176,7 +176,7 @@ class CamService : LifecycleService() {
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) return
         val fp = LocationServices.getFusedLocationProviderClient(this)
         fused = fp
-        val req = LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, 45_000)
+        val req = LocationRequest.Builder(100 /* high accuracy */, 45_000)
             .setMinUpdateIntervalMillis(20_000).build()
         val cb = object : LocationCallback() {
             override fun onLocationResult(r: LocationResult) {
