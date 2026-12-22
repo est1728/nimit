@@ -1,0 +1,9 @@
+release.jks
+cam/google-services.json
+ctl/google-services.json
+build/
+.gradle/
+local.properties
+
+*.jks
+google-services*.json
