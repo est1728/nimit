@@ -46,3 +46,18 @@ fun Context.setIcon(show: Boolean) {
         android.content.pm.PackageManager.DONT_KILL_APP
     )
 }
+
+fun Context.dp(v: Int) = (v * resources.displayMetrics.density).toInt()
+fun Context.round(c: Int, r: Int) = android.graphics.drawable.GradientDrawable().apply { setColor(c); cornerRadius = dp(r).toFloat() }
+fun Context.iconBtn(icon: String, label: String, f: () -> Unit) = android.widget.LinearLayout(this).apply {
+    orientation = android.widget.LinearLayout.VERTICAL
+    gravity = android.view.Gravity.CENTER
+    setPadding(0, dp(4), 0, dp(4))
+    addView(android.widget.ImageView(context).apply {
+        setImageResource(resources.getIdentifier("ic_$icon", "drawable", context.packageName))
+        setPadding(dp(11), dp(11), dp(11), dp(11))
+        background = round(0x33FFFFFF, 23)
+    }, android.widget.LinearLayout.LayoutParams(dp(46), dp(46)))
+    addView(TextView(context).apply { text = label; textSize = 10f; gravity = android.view.Gravity.CENTER; setTextColor(-1) })
+    setOnClickListener { f() }
+}

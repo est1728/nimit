@@ -12,7 +12,6 @@ import android.view.Gravity
 import android.view.MotionEvent
 import android.view.ScaleGestureDetector
 import android.view.WindowManager
-import android.widget.Button
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -28,7 +27,7 @@ import kotlin.math.abs
 class ControllerActivity : Activity() {
     private lateinit var vr: SurfaceViewRenderer
     private lateinit var st: TextView
-    private val bs = HashMap<String, Button>()
+    private val bs = HashMap<String, LinearLayout>()
     private val h = Handler(Looper.getMainLooper())
     private var pc: Pc? = null
     private var dc: DataChannel? = null
@@ -79,24 +78,21 @@ class ControllerActivity : Activity() {
         })
         vr.setOnTouchListener { view, e ->
             sg.onTouchEvent(e)
-            if (screenMode && e.action == MotionEvent.ACTION_UP) {
-                send("tap", mapOf("x" to e.x / view.width, "y" to e.y / view.height))
-            }
             true
         }
         fun row(vararg ks: String) = LinearLayout(this).apply {
             ks.forEach { k ->
-                addView(Button(this@ControllerActivity).apply {
-                    textSize = 10f; setOnClickListener { click(k) }; bs[k] = this
-                }, LinearLayout.LayoutParams(0, -2, 1f))
+                addView(iconBtn(k, "") { click(k) }.also { bs[k] = it }, LinearLayout.LayoutParams(0, -2, 1f))
             }
         }
         val bar = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             addView(st)
-            addView(row("conn", "cam", "mic", "hi"))
-            addView(row("front", "torch", "talk", "screen"))
-            addView(row("back", "home", "hide", "files", "map"))
+            background = round(0xE6121620.toInt(), 24)
+            setPadding(dp(8), dp(6), dp(8), dp(10))
+            addView(row("conn", "cam", "mic", "talk", "hi"))
+            addView(row("front", "torch", "screen", "power", "hide"))
+            addView(row("voldown", "volup", "files", "map"))
         }
         setContentView(FrameLayout(this).apply {
             setBackgroundColor(Color.BLACK)
@@ -107,18 +103,16 @@ class ControllerActivity : Activity() {
     }
 
     private fun refresh() {
-        fun t(k: String, s: String) { bs[k]?.text = s }
-        t("conn", if (on) "ตัด" else "เชื่อมต่อ")
-        t("cam", if (cam) "กล้อง:เปิด" else "กล้อง:ปิด")
-        t("mic", if (mic) "เสียง:เปิด" else "เสียง:ปิด")
-        t("hi", if (hi) "ชัด" else "ประหยัด")
-        t("front", if (front) "หน้า" else "หลัง")
-        t("torch", if (torch) "ไฟฉาย:เปิด" else "ไฟฉาย:ปิด")
-        t("talk", if (talk) "พูด:เปิด" else "พูด:ปิด")
-        t("screen", if (screenMode) "ดู:จอ" else "ดู:กล้อง")
-        t("back", "⬅ย้อนกลับ"); t("home", "⌂โฮม")
-        t("hide", if (hideIcon) "ไอคอน:ซ่อนอยู่" else "ซ่อนไอคอนกล้อง")
-        t("files", "ไฟล์บันทึก"); t("map", "แผนที่")
+        fun t(k: String, s: String, lit: Boolean = false) {
+            val b = bs[k] ?: return
+            (b.getChildAt(1) as TextView).text = s
+            b.getChildAt(0).background = round(if (lit) 0xFF2F80ED.toInt() else 0x33FFFFFF, 23)
+        }
+        t("conn", if (on) "ตัด" else "เชื่อมต่อ", on)
+        t("cam", "กล้อง", cam); t("mic", "เสียง", mic); t("talk", "พูด", talk); t("hi", "คมชัด", hi)
+        t("front", if (front) "หน้า" else "หลัง"); t("torch", "ไฟฉาย", torch)
+        t("screen", "ดูจอ", screenMode); t("power", "เปิด/ปิดจอ"); t("hide", "ซ่อนไอคอน", hideIcon)
+        t("voldown", "ลดเสียง"); t("volup", "เพิ่มเสียง"); t("files", "ไฟล์"); t("map", "แผนที่")
     }
 
     private fun click(k: String) {
@@ -131,8 +125,9 @@ class ControllerActivity : Activity() {
             "torch" -> { torch = !torch; send("torch", torch) }
             "talk" -> { talk = !talk; aT?.setEnabled(talk) }
             "screen" -> { screenMode = !screenMode; swapView() }
-            "back" -> send("back", true)
-            "home" -> send("home", true)
+            "power" -> send("power", true)
+            "voldown" -> send("voldown", true)
+            "volup" -> send("volup", true)
             "hide" -> {
                 hideIcon = !hideIcon
                 try { K.room(code).set(mapOf("hideIcon" to hideIcon), SetOptions.merge()) } catch (e: Exception) {}

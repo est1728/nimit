@@ -332,23 +332,20 @@ class CamService : LifecycleService() {
                 "front" -> { front = j.getBoolean("v"); bindCam() }
                 "torch" -> { torch = j.getBoolean("v"); ctl() }
                 "zoom" -> { zoom = j.getDouble("v").toFloat(); ctl() }
-                "tap" -> {
-                    val dm = resources.displayMetrics
-                    A11y.inst?.tap(j.getDouble("x").toFloat() * dm.widthPixels, j.getDouble("y").toFloat() * dm.heightPixels)
+                "power" -> {
+                    val pm = getSystemService(PowerManager::class.java)
+                    if (pm.isInteractive) A11y.inst?.lock()
+                    else @Suppress("DEPRECATION") pm.newWakeLock(PowerManager.SCREEN_BRIGHT_WAKE_LOCK or PowerManager.ACQUIRE_CAUSES_WAKEUP, "nimit:on").acquire(3000)
                 }
-                "swipe" -> {
-                    val dm = resources.displayMetrics
-                    A11y.inst?.swipe(
-                        j.getDouble("x1").toFloat() * dm.widthPixels, j.getDouble("y1").toFloat() * dm.heightPixels,
-                        j.getDouble("x2").toFloat() * dm.widthPixels, j.getDouble("y2").toFloat() * dm.heightPixels
-                    )
-                }
-                "back" -> A11y.inst?.back()
-                "home" -> A11y.inst?.home()
-                "recents" -> A11y.inst?.recents()
+                "voldown" -> volume(-1)
+                "volup" -> volume(1)
             }
             status()
         } catch (e: Exception) {}
+    }
+
+    private fun volume(dir: Int) {
+        getSystemService(android.media.AudioManager::class.java).adjustStreamVolume(android.media.AudioManager.STREAM_MUSIC, dir, 0)
     }
 
     private fun status() {
